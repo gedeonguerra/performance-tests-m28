@@ -1,0 +1,56 @@
+services:
+  serverest:
+    image: paulogoncalvesbh/serverest:latest
+    container_name: serverest
+    ports:
+      - "3000:3000"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:3000"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  influxdb:
+    image: influxdb:1.8
+    container_name: influxdb
+    ports:
+      - "8086:8086"
+    environment:
+      - INFLUXDB_DB=k6
+    volumes:
+      - influxdb-data:/var/lib/influxdb
+
+  grafana:
+    image: grafana/grafana:latest
+    container_name: grafana
+    ports:
+      - "3001:3000"
+    depends_on:
+      - influxdb
+    environment:
+      - GF_AUTH_ANONYMOUS_ENABLED=true
+      - GF_AUTH_ANONYMOUS_ORG_ROLE=Admin
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning
+      - grafana-data:/var/lib/grafana
+
+  k6:
+    image: grafana/k6:latest
+    container_name: k6
+    depends_on:
+      serverest:
+        condition: service_healthy
+      influxdb:
+        condition: service_started
+    volumes:
+      - ./tests:/scripts
+    environment:
+      - BASE_URL=http://serverest:3000
+      - K6_OUT=influxdb=http://influxdb:8086/k6
+    entrypoint: ["k6"]
+    command: ["run", "/scripts/smoke.js"]
+
+volumes:
+  influxdb-data:
+  grafana-data:
