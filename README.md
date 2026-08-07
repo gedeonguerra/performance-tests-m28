@@ -32,8 +32,9 @@ performance-tests-m28/
 ├── tests/
 │   ├── smoke.js                   # Teste rápido de validação (1 VU, 30s)
 │   ├── load.js                    # Carga normal esperada (até 20 VUs)
-│   ├── stress.js                  # Carga crescente até o limite (até 150 VUs)
+│   ├── stress.js                  # Carga crescente até o limite (até 10.000 VUs)
 │   └── spike.js                   # Pico repentino de acessos (até 200 VUs)
+├── run-all-tests.sh                # Roda todos os cenários em sequência
 └── docker-compose.yml             # Orquestração de todo o ambiente
 ```
 
@@ -61,6 +62,13 @@ docker compose run k6 run //scripts/spike.js
 
 > **Nota (Windows / Git Bash):** use `//scripts/...` (barra dupla) para evitar que o Git Bash converta o caminho para um path do Windows.
 
+### Rodar todos os cenários em sequência
+
+```bash
+chmod +x run-all-tests.sh
+./run-all-tests.sh
+```
+
 ### Encerrar o ambiente
 
 ```bash
@@ -73,7 +81,7 @@ docker compose down
 |----------|----------------------------------------------|--------------|
 | Smoke    | Validação rápida de que tudo funciona         | 1 VU / 30s   |
 | Load     | Comportamento sob uso normal esperado         | 20 VUs       |
-| Stress   | Encontrar o ponto de ruptura do sistema       | 150 VUs      |
+| Stress   | Encontrar o ponto de ruptura do sistema       | até 10.000 VUs |
 | Spike    | Resposta a um pico repentino e curto de acesso| 200 VUs      |
 
 Todos os cenários testam as rotas `/usuarios` e `/produtos` da API ServeRest, com thresholds de tempo de resposta (p95) e taxa de falha configurados em cada script.
@@ -88,7 +96,26 @@ O dashboard **k6 Performance Tests** já vem provisionado automaticamente com 4 
 - VUs ativos
 - Taxa de falhas (%)
 
-![Dashboard Grafana](docs/grafana-dashboard.png)
+*Print abaixo: execução do smoke test (uso leve, 1 VU) — sistema estável, sem falhas.*
+
+![Dashboard Grafana - execução do smoke test](docs/grafana-dashboard.png)
+
+## 🔎 Ponto de ruptura encontrado (teste de stress)
+
+O cenário de stress foi configurado em degraus progressivos (250 → 500 → 1.000 → 2.000 → 4.000 → 6.000 → 8.000 → 10.000 VUs) especificamente para identificar até onde o ServeRest aguenta carga antes de degradar.
+
+**Resultado da execução:**
+- O sistema se manteve **estável e com 0% de falhas até a faixa de milhares de VUs** (validado nos testes de load/stress anteriores).
+- O ponto de ruptura foi identificado próximo aos **8.000–10.000 VUs simultâneos**, onde:
+  - Taxa de falhas subiu para **25,52%** (26.852 de 105.191 requisições)
+  - Tempo de resposta (p95) saltou de poucos milissegundos para **~2s**, com picos isolados de até **~60s**
+  - **3.912 iterações foram interrompidas**, sinal de que o sistema não conseguiu processar tudo a tempo
+- O threshold de `http_req_failed` (limite de 5%) foi ultrapassado, confirmando o colapso.
+
+*Prints abaixo: saída do terminal ao final do teste de stress, e o mesmo momento visualizado no dashboard (pico de VUs seguido de queda nas requisições e disparo na taxa de falhas).*
+
+![Resultado do teste de stress no terminal](docs/stress-test-terminal.png)
+![Dashboard Grafana - pico de carga e degradação durante o stress test](docs/grafana-stress-dashboard.png)
 
 ## ⚙️ CI/CD
 

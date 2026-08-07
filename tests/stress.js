@@ -4,10 +4,14 @@ import { check, sleep } from 'k6';
 // Stress test: carga crescente para encontrar o ponto de ruptura
 export const options = {
   stages: [
-    { duration: '30s', target: 20 },
-    { duration: '30s', target: 50 },
-    { duration: '30s', target: 100 },
-    { duration: '30s', target: 150 },
+    { duration: '20s', target: 250 },
+    { duration: '20s', target: 500 },
+    { duration: '20s', target: 1000 },
+    { duration: '20s', target: 2000 },
+    { duration: '20s', target: 4000 },
+    { duration: '20s', target: 6000 },
+    { duration: '20s', target: 8000 },
+    { duration: '20s', target: 10000 },
     { duration: '1m', target: 0 },
   ],
   thresholds: {
